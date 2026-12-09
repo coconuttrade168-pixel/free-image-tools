@@ -328,7 +328,7 @@ footer {
         <canvas id="previewCanvas" class="hidden"></canvas>
       </div>
       <div class="help" style="margin-top:8px">
-        Crop: Drag on the image to select the area you want to keep.
+        Crop: Create a selection, move it, or drag its handles to resize.
       </div>
     </div>
   </div>
@@ -375,7 +375,7 @@ footer {
 
   <div id="cropPanel" class="hidden">
     <h3 style="font-size:15px">Crop Image</h3>
-    <p class="help">Drag on the image preview to select the crop area. Choose a ratio or use free selection.</p>
+    <p class="help">Drag on the image to create a crop area. Drag inside the area to move it, or drag the white handles to resize it. Choose a fixed ratio or use free selection.</p>
     <div class="crop-ratios" style="margin:14px 0">
       <button class="ratio-btn active" data-ratio="free">Free</button>
       <button class="ratio-btn" data-ratio="1">1:1</button>
@@ -481,7 +481,7 @@ let activeTab = "convert";
 let cropRect = null;
 let cropRatio = null;
 let isDragging = false;
-let dragStart = null;
+let cropInteraction = null;
 let displayScale = 1;
 let previewOffsetX = 0;
 let previewOffsetY = 0;
@@ -608,6 +608,7 @@ function renderFileList() {
     row.addEventListener("click", () => {
       selectedId = item.id;
       cropRect = null;
+      cropInteraction = null;
       renderFileList();
       renderPreview();
       updateResizeFields();
@@ -648,30 +649,40 @@ function drawPreview() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(item.img, 0, 0, canvas.width, canvas.height);
 
-  if (cropRect) {
-    const r = cropRect;
+  if (!cropRect) return;
 
-    ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,.48)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.clearRect(r.x, r.y, r.w, r.h);
-    ctx.drawImage(item.img,
-      r.x / displayScale,
-      r.y / displayScale,
-      r.w / displayScale,
-      r.h / displayScale,
-      r.x, r.y, r.w, r.h
-    );
-    ctx.strokeStyle = "#16a34a";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = "#16a34a";
-    ctx.fillRect(r.x, r.y, 7, 7);
-    ctx.fillRect(r.x + r.w - 7, r.y, 7, 7);
-    ctx.fillRect(r.x, r.y + r.h - 7, 7, 7);
-    ctx.fillRect(r.x + r.w - 7, r.y + r.h - 7, 7, 7);
-    ctx.restore();
-  }
+  const r = cropRect;
+  ctx.save();
+
+  // Darken everything outside the selected crop area.
+  ctx.fillStyle = "rgba(0,0,0,.52)";
+  ctx.beginPath();
+  ctx.rect(0, 0, canvas.width, canvas.height);
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.fill("evenodd");
+
+  // Draw a clear border and practical resize handles.
+  ctx.strokeStyle = "#16a34a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+  const handleSize = 9;
+  const half = handleSize / 2;
+  const handles = [
+    [r.x, r.y], [r.x + r.w / 2, r.y], [r.x + r.w, r.y],
+    [r.x, r.y + r.h / 2], [r.x + r.w, r.y + r.h / 2],
+    [r.x, r.y + r.h], [r.x + r.w / 2, r.y + r.h], [r.x + r.w, r.y + r.h]
+  ];
+
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#16834a";
+  ctx.lineWidth = 1.5;
+  handles.forEach(([x, y]) => {
+    ctx.fillRect(x - half, y - half, handleSize, handleSize);
+    ctx.strokeRect(x - half, y - half, handleSize, handleSize);
+  });
+
+  ctx.restore();
 }
 
 function canvasPoint(event) {
@@ -685,115 +696,238 @@ function canvasPoint(event) {
   };
 }
 
+function getCropHandle(point) {
+  if (!cropRect) return null;
+  const r = cropRect;
+  const tolerance = 13;
+  const positions = {
+    nw: [r.x, r.y],
+    n: [r.x + r.w / 2, r.y],
+    ne: [r.x + r.w, r.y],
+    w: [r.x, r.y + r.h / 2],
+    e: [r.x + r.w, r.y + r.h / 2],
+    sw: [r.x, r.y + r.h],
+    s: [r.x + r.w / 2, r.y + r.h],
+    se: [r.x + r.w, r.y + r.h]
+  };
+
+  for (const [name, [x, y]] of Object.entries(positions)) {
+    if (Math.abs(point.x - x) <= tolerance &&
+        Math.abs(point.y - y) <= tolerance) return name;
+  }
+  return null;
+}
+
+function pointInsideCrop(point) {
+  if (!cropRect) return false;
+  const r = cropRect;
+  return point.x >= r.x && point.x <= r.x + r.w &&
+         point.y >= r.y && point.y <= r.y + r.h;
+}
+
+function normalizeCropRect(x1, y1, x2, y2) {
+  let left = Math.min(x1, x2);
+  let top = Math.min(y1, y2);
+  let right = Math.max(x1, x2);
+  let bottom = Math.max(y1, y2);
+  return {
+    x: left,
+    y: top,
+    w: right - left,
+    h: bottom - top
+  };
+}
+
+function makeRatioRect(anchor, point, ratio, handle) {
+  let left, top, right, bottom;
+
+  if (handle.includes("w")) {
+    right = anchor.x;
+    left = point.x;
+  } else if (handle.includes("e")) {
+    left = anchor.x;
+    right = point.x;
+  } else {
+    left = anchor.x - Math.abs(point.x - anchor.x) / 2;
+    right = anchor.x + Math.abs(point.x - anchor.x) / 2;
+  }
+
+  if (handle.includes("n")) {
+    bottom = anchor.y;
+    top = point.y;
+  } else if (handle.includes("s")) {
+    top = anchor.y;
+    bottom = point.y;
+  } else {
+    top = anchor.y - Math.abs(point.y - anchor.y) / 2;
+    bottom = anchor.y + Math.abs(point.y - anchor.y) / 2;
+  }
+
+  let width = Math.abs(right - left);
+  let height = Math.abs(bottom - top);
+
+  if (width / Math.max(height, 0.001) > ratio) {
+    width = height * ratio;
+  } else {
+    height = width / ratio;
+  }
+
+  if (handle === "nw" || handle === "w" || handle === "sw") left = right - width;
+  else if (handle === "ne" || handle === "e" || handle === "se") right = left + width;
+  else {
+    const centerX = (left + right) / 2;
+    left = centerX - width / 2;
+    right = centerX + width / 2;
+  }
+
+  if (handle === "nw" || handle === "n" || handle === "ne") top = bottom - height;
+  else if (handle === "sw" || handle === "s" || handle === "se") bottom = top + height;
+  else {
+    const centerY = (top + bottom) / 2;
+    top = centerY - height / 2;
+    bottom = centerY + height / 2;
+  }
+
+  // Keep the selection inside the image while preserving the chosen ratio.
+  if (left < 0) { right -= left; left = 0; }
+  if (top < 0) { bottom -= top; top = 0; }
+  if (right > canvas.width) { left -= right - canvas.width; right = canvas.width; }
+  if (bottom > canvas.height) { top -= bottom - canvas.height; bottom = canvas.height; }
+
+  return normalizeCropRect(left, top, right, bottom);
+}
+
+function updateCropStatus() {
+  if (!cropRect) {
+    document.getElementById("cropStatus").textContent =
+      "No crop area selected. Drag on the image to create one.";
+    return;
+  }
+  document.getElementById("cropStatus").textContent =
+    "Selected: " + Math.round(cropRect.w / displayScale) +
+    " × " + Math.round(cropRect.h / displayScale) +
+    " px. Drag inside to move, or drag a handle to resize.";
+}
+
 canvas.addEventListener("pointerdown", event => {
   if (activeTab !== "crop" || !getSelected()) return;
+  event.preventDefault();
 
   const point = canvasPoint(event);
+  const handle = getCropHandle(point);
+
+  if (handle) {
+    cropInteraction = {
+      mode: "resize",
+      handle,
+      start: point,
+      original: { ...cropRect }
+    };
+  } else if (pointInsideCrop(point)) {
+    cropInteraction = {
+      mode: "move",
+      start: point,
+      original: { ...cropRect }
+    };
+  } else {
+    cropInteraction = {
+      mode: "draw",
+      start: point,
+      original: null
+    };
+    cropRect = { x: point.x, y: point.y, w: 0, h: 0 };
+  }
+
   isDragging = true;
-  dragStart = point;
-  cropRect = { x: point.x, y: point.y, w: 0, h: 0 };
   canvas.setPointerCapture(event.pointerId);
   drawPreview();
 });
 
 canvas.addEventListener("pointermove", event => {
-  if (!isDragging || !dragStart) return;
+  if (!isDragging || !cropInteraction) return;
+  event.preventDefault();
 
   const point = canvasPoint(event);
-  let dx = point.x - dragStart.x;
-  let dy = point.y - dragStart.y;
+  const interaction = cropInteraction;
+  const dx = point.x - interaction.start.x;
+  const dy = point.y - interaction.start.y;
 
-  if (cropRatio) {
-    const signX = dx < 0 ? -1 : 1;
-    const signY = dy < 0 ? -1 : 1;
-    const width = Math.abs(dx);
-    const height = width / cropRatio;
-    if (height > Math.abs(dy)) {
-      dx = signX * Math.abs(dy) * cropRatio;
-      dy = signY * Math.abs(dy);
+  if (interaction.mode === "move") {
+    const original = interaction.original;
+    cropRect = {
+      x: Math.max(0, Math.min(canvas.width - original.w, original.x + dx)),
+      y: Math.max(0, Math.min(canvas.height - original.h, original.y + dy)),
+      w: original.w,
+      h: original.h
+    };
+  } else if (interaction.mode === "draw") {
+    if (cropRatio) {
+      const signX = dx < 0 ? -1 : 1;
+      const signY = dy < 0 ? -1 : 1;
+      let width = Math.abs(dx);
+      let height = width / cropRatio;
+
+      if (height > Math.abs(dy)) {
+        height = Math.abs(dy);
+        width = height * cropRatio;
+      }
+
+      let endX = interaction.start.x + signX * width;
+      let endY = interaction.start.y + signY * height;
+      endX = Math.max(0, Math.min(canvas.width, endX));
+      endY = Math.max(0, Math.min(canvas.height, endY));
+      cropRect = normalizeCropRect(interaction.start.x, interaction.start.y, endX, endY);
     } else {
-      dx = signX * width;
-      dy = signY * height;
+      cropRect = normalizeCropRect(
+        interaction.start.x, interaction.start.y, point.x, point.y
+      );
+    }
+  } else if (interaction.mode === "resize") {
+    const original = interaction.original;
+    const h = interaction.handle;
+    let left = original.x;
+    let top = original.y;
+    let right = original.x + original.w;
+    let bottom = original.y + original.h;
+
+    if (h.includes("w")) left = Math.max(0, Math.min(right - 5, point.x));
+    if (h.includes("e")) right = Math.min(canvas.width, Math.max(left + 5, point.x));
+    if (h.includes("n")) top = Math.max(0, Math.min(bottom - 5, point.y));
+    if (h.includes("s")) bottom = Math.min(canvas.height, Math.max(top + 5, point.y));
+
+    if (cropRatio) {
+      const anchor = {
+        x: h.includes("w") ? right : h.includes("e") ? left : (left + right) / 2,
+        y: h.includes("n") ? bottom : h.includes("s") ? top : (top + bottom) / 2
+      };
+      cropRect = makeRatioRect(anchor, point, cropRatio, h);
+    } else {
+      cropRect = normalizeCropRect(left, top, right, bottom);
     }
   }
 
-  let x = Math.min(dragStart.x, dragStart.x + dx);
-  let y = Math.min(dragStart.y, dragStart.y + dy);
-  let w = Math.abs(dx);
-  let h = Math.abs(dy);
-
-  if (x + w > canvas.width) w = canvas.width - x;
-  if (y + h > canvas.height) h = canvas.height - y;
-
-  cropRect = { x, y, w, h };
   drawPreview();
+  updateCropStatus();
 });
 
-canvas.addEventListener("pointerup", () => {
+function finishCropInteraction() {
   if (!isDragging) return;
   isDragging = false;
+  cropInteraction = null;
 
   if (!cropRect || cropRect.w < 5 || cropRect.h < 5) {
     cropRect = null;
     drawPreview();
     document.getElementById("cropStatus").textContent =
-      "Selection too small. Please drag again.";
+      "Selection too small. Please try again.";
     return;
   }
 
-  document.getElementById("cropStatus").textContent =
-    "Crop area: " + Math.round(cropRect.w / displayScale) +
-    " × " + Math.round(cropRect.h / displayScale) + " px";
-});
+  updateCropStatus();
+}
 
-document.querySelectorAll(".tool-tab").forEach(button => {
-  button.addEventListener("click", () => {
-    activeTab = button.dataset.tab;
-
-    document.querySelectorAll(".tool-tab").forEach(tab =>
-      tab.classList.toggle("active", tab === button)
-    );
-
-    ["convert","crop","resize","compress"].forEach(tab => {
-      document.getElementById(tab + "Panel").classList.toggle("hidden", tab !== activeTab);
-    });
-
-    if (activeTab !== "crop") {
-      isDragging = false;
-    }
-
-    if (activeTab === "crop") {
-      document.getElementById("cropStatus").textContent =
-        cropRect ? "Crop area selected." : "Drag on the image to select a crop area.";
-    }
-
-    drawPreview();
-  });
-});
-
-document.querySelectorAll(".ratio-btn[data-ratio]").forEach(button => {
-  button.addEventListener("click", () => {
-    document.querySelectorAll(".ratio-btn[data-ratio]").forEach(b =>
-      b.classList.remove("active")
-    );
-    button.classList.add("active");
-
-    const value = button.dataset.ratio;
-    cropRatio = value === "free" ? null : eval(value);
-
-    cropRect = null;
-    document.getElementById("cropStatus").textContent =
-      "Drag on the image to select the crop area.";
-    drawPreview();
-  });
-});
-
-document.getElementById("resetCropBtn").addEventListener("click", () => {
-  cropRect = null;
-  drawPreview();
-  document.getElementById("cropStatus").textContent =
-    "Crop reset. Drag on the image to select a new area.";
-});
+canvas.addEventListener("pointerup", finishCropInteraction);
+canvas.addEventListener("pointercancel", finishCropInteraction);
 
 function updateResizeFields() {
   const item = getSelected();
@@ -1081,6 +1215,8 @@ document.getElementById("clearBtn").addEventListener("click", () => {
   images = [];
   selectedId = null;
   cropRect = null;
+  cropInteraction = null;
+  isDragging = false;
 
   canvas.classList.add("hidden");
   document.querySelector(".empty-preview")?.classList.remove("hidden");

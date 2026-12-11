@@ -179,7 +179,7 @@ main {
 .empty-preview { color:var(--muted); font-size:14px; }
 .tool-tabs {
   display:grid;
-  grid-template-columns:repeat(4,1fr);
+  grid-template-columns:repeat(5,1fr);
   gap:8px;
   margin-bottom:17px;
 }
@@ -263,10 +263,12 @@ input[type="range"] { width:100%; accent-color:var(--green); }
 .pdf-file-list { margin-top:12px; display:grid; gap:8px; }
 .pdf-file-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
 .pdf-file-row span { min-width:0; overflow-wrap:anywhere; }
-.pdf-page-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; margin-top:15px; }
-.pdf-page-card { border:1px solid var(--border); border-radius:9px; padding:9px; background:#fff; min-width:0; }
-.pdf-page-card canvas { display:block; width:100%; height:150px; object-fit:contain; background:#f3f5f3; border-radius:5px; cursor:zoom-in; }
-.pdf-page-card .help { margin:7px 0; }
+.pdf-page-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; margin-top:15px; }
+.pdf-page-card { border:1px solid var(--border); border-radius:10px; padding:12px; background:#fff; min-width:0; }
+.pdf-page-card img { display:block; width:100%; height:320px; object-fit:contain; background:#f3f5f3; border-radius:6px; cursor:zoom-in; }
+.pdf-page-card .help { margin:8px 0 2px; }
+.pdf-page-select { font-size:14px; font-weight:650; }
+@media (max-width:560px) { .pdf-page-grid { grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:10px; } .pdf-page-card { padding:8px; } .pdf-page-card img { height:240px; } }
 .pdf-selection-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#f8faf8; }
 .pdf-select-all { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer; }
 .pdf-select-all input, .pdf-page-select input { width:17px; height:17px; accent-color:var(--green); cursor:pointer; }
@@ -391,6 +393,9 @@ footer {
     </button>
     <button class="tool-tab" data-tab="imageToPdf">
       <span class="tab-icon">🖼️</span>Image to PDF
+    </button>
+    <button class="tool-tab" data-tab="pdfEdit">
+      <span class="tab-icon">📝</span>PDF Edit
     </button>
   </div>
 
@@ -525,6 +530,31 @@ footer {
       </div>
     </div>
   </div>
+
+  <div id="pdfEditPanel" class="hidden">
+    <h3 style="font-size:15px">PDF Edit</h3>
+    <p class="help">Select pages to rotate, delete, or split into a new PDF. Your original file stays unchanged until you download the result.</p>
+    <div class="pdf-file-list" id="pdfEditFileInfo"></div>
+    <div class="action-row" style="margin-top:10px">
+      <button class="btn btn-danger" id="pdfEditRemoveBtn" type="button" disabled>Remove PDF</button>
+    </div>
+    <div class="pdf-selection-toolbar" style="margin-top:14px">
+      <label class="pdf-select-all"><input type="checkbox" id="pdfEditSelectAll"> <span>Select All</span></label>
+      <button class="btn btn-secondary" id="pdfEditDeselectAll" type="button">Deselect All</button>
+      <span class="pdf-selected-count" id="pdfEditSelectedCount">0 selected</span>
+    </div>
+    <div class="action-row" style="margin:12px 0">
+      <button class="btn btn-secondary" id="pdfEditRotateBtn" type="button" disabled>Rotate Selected 90°</button>
+      <button class="btn btn-danger" id="pdfEditDeleteBtn" type="button" disabled>Delete Selected</button>
+      <button class="btn btn-primary" id="pdfEditSplitBtn" type="button" disabled>Split Selected Pages</button>
+    </div>
+    <div class="pdf-page-grid" id="pdfEditPageGrid"></div>
+    <div class="status" id="pdfEditStatus">Upload a PDF file to start editing.</div>
+    <div class="action-row">
+      <button class="btn btn-primary" id="pdfEditDownloadBtn" type="button" disabled>Download Edited PDF</button>
+      <button class="btn btn-secondary" id="pdfEditResetBtn" type="button" disabled>Reset Changes</button>
+    </div>
+  </div>
 </section>
 
 <section class="panel hidden" id="downloadsPanel">
@@ -536,7 +566,7 @@ footer {
 <section class="ad-area">
   <strong>Running an Online Business?</strong>
   <p>Looking for practical products or wholesale opportunities?</p>
-  <a href="https://coconut-trade-website.github.io/" target="_blank" rel="noopener">Explore Coconut Trade →</a>
+  <a href="https://coconuttrade168-pixel.github.io/coconut-trade-website/" target="_blank" rel="noopener">Explore Coconut Trade Inc. →</a>
 </section>
 
 </main>
@@ -557,7 +587,7 @@ footer {
 </div>
 
 <footer>
-  Free Image & PDF Tools · Convert · Crop · PDF to Image · Image to PDF<br>
+  Free Image & PDF Tools · Convert · Crop · PDF to Image · Image to PDF · PDF Edit<br>
   Your files are processed locally in your browser. No file upload to our server.
 </footer>
 
@@ -1135,11 +1165,11 @@ document.querySelectorAll(".tool-tab").forEach(button => {
       tab.classList.toggle("active", tab === button);
     });
 
-    ["convert", "crop", "pdfToImage", "imageToPdf"].forEach(tab => {
+    ["convert", "crop", "pdfToImage", "imageToPdf", "pdfEdit"].forEach(tab => {
       const panel = document.getElementById(tab + "Panel");
       if (panel) panel.classList.toggle("hidden", tab !== activeTab);
     });
-    document.getElementById("imageToolActions").classList.toggle("hidden", activeTab === "pdfToImage" || activeTab === "imageToPdf");
+    document.getElementById("imageToolActions").classList.toggle("hidden", ["pdfToImage", "imageToPdf", "pdfEdit"].includes(activeTab));
 
     isDragging = false;
     cropInteraction = null;
@@ -1147,6 +1177,7 @@ document.querySelectorAll(".tool-tab").forEach(button => {
     document.getElementById("zoomToolbar").classList.toggle("hidden", activeTab !== "crop");
     document.querySelector(".zoom-help").classList.toggle("hidden", activeTab !== "crop");
     if (activeTab === "crop") updateCropStatus();
+    if (activeTab === "pdfEdit") loadPdfEditPages();
     drawPreview();
   });
 });
@@ -1414,7 +1445,15 @@ function renderDownloads() {
 }
 
 function clearSelectedPdf() {
+  pdfEditOriginalPages.forEach(item => URL.revokeObjectURL(item.thumbnailUrl));
+  pdfEditPages = [];
+  pdfEditOriginalPages = [];
+  pdfEditSelected.clear();
+  pdfEditLoadedFor = null;
   selectedPdfFile = null;
+  pdfEditPageGrid.innerHTML = "";
+  pdfEditStatus.textContent = "Upload a PDF file to start editing.";
+  updatePdfEditUI();
   clearPdfImageResults();
   document.getElementById("pdfFileInfo").innerHTML = "";
   convertPdfBtn.disabled = true;
@@ -1467,6 +1506,211 @@ let pdfPreviewZoom = 1;
 function safeBaseName(name) {
   return name.replace(/\.[^/.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_") || "converted";
 }
+
+
+// PDF Edit keeps changes in memory and exports a new PDF. The uploaded original is never overwritten.
+let pdfEditPages = [];
+let pdfEditOriginalPages = [];
+let pdfEditSelected = new Set();
+let pdfEditLoadedFor = null;
+let pdfEditBusy = false;
+
+const pdfEditPageGrid = document.getElementById("pdfEditPageGrid");
+const pdfEditStatus = document.getElementById("pdfEditStatus");
+const pdfEditSelectAll = document.getElementById("pdfEditSelectAll");
+
+function updatePdfEditUI() {
+  const selectedCount = pdfEditSelected.size;
+  const pageCount = pdfEditPages.length;
+  document.getElementById("pdfEditSelectedCount").textContent = selectedCount + " selected";
+  pdfEditSelectAll.checked = pageCount > 0 && selectedCount === pageCount;
+  pdfEditSelectAll.indeterminate = selectedCount > 0 && selectedCount < pageCount;
+  document.getElementById("pdfEditRotateBtn").disabled = selectedCount === 0 || pdfEditBusy;
+  document.getElementById("pdfEditDeleteBtn").disabled = selectedCount === 0 || selectedCount >= pageCount || pdfEditBusy;
+  document.getElementById("pdfEditSplitBtn").disabled = selectedCount === 0 || pdfEditBusy;
+  document.getElementById("pdfEditDownloadBtn").disabled = pageCount === 0 || pdfEditBusy;
+  document.getElementById("pdfEditResetBtn").disabled = !selectedPdfFile || pdfEditBusy;
+  document.getElementById("pdfEditRemoveBtn").disabled = !selectedPdfFile || pdfEditBusy;
+}
+
+function renderPdfEditPages() {
+  pdfEditPageGrid.innerHTML = "";
+  pdfEditPages.forEach(pageItem => {
+    const card = document.createElement("div");
+    card.className = "pdf-page-card";
+    const thumb = document.createElement("img");
+    thumb.src = pageItem.thumbnailUrl;
+    thumb.alt = "PDF page " + pageItem.pageNumber;
+    thumb.style.transform = "rotate(" + pageItem.rotation + "deg)";
+    thumb.addEventListener("click", () => openPdfImagePreview({
+      url: pageItem.thumbnailUrl,
+      filename: "PDF page " + pageItem.pageNumber,
+      pageNumber: pageItem.pageNumber
+    }));
+    const label = document.createElement("label");
+    label.className = "pdf-page-select";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = pdfEditSelected.has(pageItem.pageIndex);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) pdfEditSelected.add(pageItem.pageIndex);
+      else pdfEditSelected.delete(pageItem.pageIndex);
+      updatePdfEditUI();
+    });
+    const text = document.createElement("span");
+    text.textContent = "Page " + pageItem.pageNumber;
+    label.append(checkbox, text);
+    const details = document.createElement("p");
+    details.className = "help";
+    details.textContent = "Original page " + pageItem.pageNumber + (pageItem.rotation ? " · Rotated " + pageItem.rotation + "°" : "");
+    card.append(thumb, label, details);
+    pdfEditPageGrid.appendChild(card);
+  });
+  updatePdfEditUI();
+}
+
+async function loadPdfEditPages() {
+  if (!selectedPdfFile) {
+    pdfEditPageGrid.innerHTML = "";
+    pdfEditStatus.textContent = "Upload a PDF file to start editing.";
+    pdfEditLoadedFor = null;
+    pdfEditPages = [];
+    pdfEditSelected.clear();
+    updatePdfEditUI();
+    return;
+  }
+  if (pdfEditLoadedFor === selectedPdfFile) return;
+  if (!window.pdfjsLib) {
+    pdfEditStatus.textContent = "PDF preview library could not load. Check your internet connection and refresh the page.";
+    return;
+  }
+  pdfEditBusy = true;
+  updatePdfEditUI();
+  pdfEditStatus.textContent = "Loading PDF pages...";
+  try {
+    const bytes = await selectedPdfFile.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    pdfEditPages = [];
+    pdfEditOriginalPages = [];
+    pdfEditSelected.clear();
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      pdfEditStatus.textContent = "Preparing page " + pageNumber + " of " + pdf.numPages + "...";
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 0.9 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext("2d");
+      await page.render({ canvasContext: context, viewport }).promise;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      const thumbnailUrl = URL.createObjectURL(blob);
+      const pageItem = { pageIndex: pageNumber - 1, pageNumber, rotation: 0, thumbnailUrl };
+      pdfEditPages.push(pageItem);
+      pdfEditOriginalPages.push({ ...pageItem });
+      canvas.width = 1;
+      canvas.height = 1;
+    }
+    pdfEditLoadedFor = selectedPdfFile;
+    document.getElementById("pdfEditFileInfo").textContent = selectedPdfFile.name + " · " + pdf.numPages + " pages · " + formatBytes(selectedPdfFile.size);
+    renderPdfEditPages();
+    pdfEditStatus.textContent = "Ready. Select one or more pages to edit.";
+  } catch (error) {
+    console.error(error);
+    pdfEditStatus.textContent = "Could not load this PDF. It may be damaged or password-protected.";
+  } finally {
+    pdfEditBusy = false;
+    updatePdfEditUI();
+  }
+}
+
+function setPdfEditBusy(message) {
+  pdfEditBusy = true;
+  pdfEditStatus.textContent = message;
+  updatePdfEditUI();
+}
+
+async function exportPdfEditPages(pageItems, filename) {
+  if (!window.PDFLib || !selectedPdfFile) throw new Error("PDF editing library is unavailable.");
+  const { PDFDocument, degrees } = PDFLib;
+  const source = await PDFDocument.load(await selectedPdfFile.arrayBuffer());
+  const output = await PDFDocument.create();
+  const indices = pageItems.map(item => item.pageIndex);
+  const copied = await output.copyPages(source, indices);
+  copied.forEach((page, index) => {
+    const rotation = pageItems[index].rotation || 0;
+    if (rotation) page.setRotation(degrees((page.getRotation().angle + rotation) % 360));
+    output.addPage(page);
+  });
+  const bytes = await output.save();
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const downloadUrl = URL.createObjectURL(blob);
+  triggerDownload(downloadUrl, filename);
+  setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
+}
+
+document.getElementById("pdfEditSelectAll").addEventListener("change", event => {
+  pdfEditSelected.clear();
+  if (event.target.checked) pdfEditPages.forEach(item => pdfEditSelected.add(item.pageIndex));
+  updatePdfEditUI();
+});
+document.getElementById("pdfEditDeselectAll").addEventListener("click", () => {
+  pdfEditSelected.clear();
+  updatePdfEditUI();
+});
+document.getElementById("pdfEditRotateBtn").addEventListener("click", () => {
+  pdfEditPages.forEach(item => {
+    if (pdfEditSelected.has(item.pageIndex)) item.rotation = (item.rotation + 90) % 360;
+  });
+  renderPdfEditPages();
+  pdfEditStatus.textContent = "Selected pages rotated 90° clockwise. Download Edited PDF to save the changes.";
+});
+document.getElementById("pdfEditDeleteBtn").addEventListener("click", () => {
+  const removed = pdfEditSelected.size;
+  pdfEditPages = pdfEditPages.filter(item => !pdfEditSelected.has(item.pageIndex));
+  pdfEditSelected.clear();
+  renderPdfEditPages();
+  pdfEditStatus.textContent = removed + " page(s) removed from the working copy. Download Edited PDF to save the changes.";
+});
+document.getElementById("pdfEditSplitBtn").addEventListener("click", async () => {
+  const chosen = pdfEditPages.filter(item => pdfEditSelected.has(item.pageIndex));
+  if (!chosen.length) return;
+  setPdfEditBusy("Creating a new PDF from " + chosen.length + " selected page(s)...");
+  try {
+    await exportPdfEditPages(chosen, safeBaseName(selectedPdfFile.name) + "-split.pdf");
+    pdfEditStatus.textContent = "Split PDF created with " + chosen.length + " selected page(s).";
+  } catch (error) {
+    console.error(error);
+    pdfEditStatus.textContent = "Could not split this PDF. " + (error.message || "Please try again.");
+  } finally {
+    pdfEditBusy = false;
+    updatePdfEditUI();
+  }
+});
+document.getElementById("pdfEditDownloadBtn").addEventListener("click", async () => {
+  if (!pdfEditPages.length) return;
+  setPdfEditBusy("Creating your edited PDF...");
+  try {
+    await exportPdfEditPages(pdfEditPages, safeBaseName(selectedPdfFile.name) + "-edited.pdf");
+    pdfEditStatus.textContent = "Edited PDF created with " + pdfEditPages.length + " page(s).";
+  } catch (error) {
+    console.error(error);
+    pdfEditStatus.textContent = "Could not create the edited PDF. " + (error.message || "Please try again.");
+  } finally {
+    pdfEditBusy = false;
+    updatePdfEditUI();
+  }
+});
+document.getElementById("pdfEditResetBtn").addEventListener("click", () => {
+  pdfEditPages = pdfEditOriginalPages.map(item => ({ ...item, rotation: 0 }));
+  pdfEditSelected.clear();
+  renderPdfEditPages();
+  pdfEditStatus.textContent = "Changes reset. Original PDF pages restored.";
+});
+document.getElementById("pdfEditRemoveBtn").addEventListener("click", () => {
+  if (pdfEditBusy || !selectedPdfFile) return;
+  clearSelectedPdf();
+  document.getElementById("pdfEditStatus").textContent = "PDF removed. Upload another PDF file to continue.";
+});
 
 function triggerDownload(url, filename) {
   const link = document.createElement("a");
@@ -1608,6 +1852,11 @@ function selectPdfFile(file) {
     pdfToImageStatus.textContent = "Please choose a PDF file.";
     return;
   }
+  if (pdfEditOriginalPages.length) pdfEditOriginalPages.forEach(item => URL.revokeObjectURL(item.thumbnailUrl));
+  pdfEditPages = [];
+  pdfEditOriginalPages = [];
+  pdfEditSelected.clear();
+  pdfEditLoadedFor = null;
   selectedPdfFile = file;
   clearPdfImageResults();
   document.getElementById("pdfFileInfo").innerHTML = "";

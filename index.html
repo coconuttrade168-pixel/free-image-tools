@@ -4,9 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Free online image converter and editor. Convert AVIF, JPG, PNG and WebP images. Crop, resize and compress images privately in your browser.">
-<meta name="keywords" content="AVIF converter, image converter, JPG to PNG, PNG to WebP, image cropper, image resizer, image compressor">
-<title>Free Image Tools - Convert, Crop, Resize & Compress</title>
+<meta name="description" content="Free online image converter, cropper and PDF converter. Convert PDF pages to JPG or PNG, and combine JPG or PNG images into PDF files.">
+<meta name="keywords" content="free image converter, PDF to JPG, PDF to PNG, JPG to PDF, PNG to PDF, image cropper">
+<title>Free Image Converter & PDF Tools</title>
 
 <style>
 :root {
@@ -164,6 +164,18 @@ main {
   touch-action:none;
   cursor:crosshair;
 }
+.zoom-toolbar {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:10px;
+  flex-wrap:wrap;
+}
+.zoom-toolbar input[type="range"] { flex:1; min-width:100px; }
+.zoom-toolbar .btn { padding:8px 11px; }
+#zoomValue { min-width:42px; text-align:center; font-size:13px; }
+.zoom-help { margin-top:6px; }
+
 .empty-preview { color:var(--muted); font-size:14px; }
 .tool-tabs {
   display:grid;
@@ -248,6 +260,27 @@ input[type="range"] { width:100%; accent-color:var(--green); }
 }
 .result-row strong { text-align:right; }
 .result-success { color:var(--green-dark); font-weight:700; }
+.pdf-file-list { margin-top:12px; display:grid; gap:8px; }
+.pdf-file-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
+.pdf-file-row span { min-width:0; overflow-wrap:anywhere; }
+.pdf-page-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; margin-top:15px; }
+.pdf-page-card { border:1px solid var(--border); border-radius:9px; padding:9px; background:#fff; min-width:0; }
+.pdf-page-card canvas { display:block; width:100%; height:150px; object-fit:contain; background:#f3f5f3; border-radius:5px; cursor:zoom-in; }
+.pdf-page-card .help { margin:7px 0; }
+.pdf-selection-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; padding:10px 12px; border:1px solid var(--border); border-radius:9px; background:#f8faf8; }
+.pdf-select-all { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; cursor:pointer; }
+.pdf-select-all input, .pdf-page-select input { width:17px; height:17px; accent-color:var(--green); cursor:pointer; }
+.pdf-selected-count { font-size:12px; color:var(--muted); margin-left:auto; }
+.pdf-page-select { display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; }
+@media (max-width:560px) { .pdf-selection-toolbar { align-items:flex-start; } .pdf-selected-count { margin-left:0; } .pdf-selection-toolbar #downloadSelectedPdfImages { width:100%; } }
+.pdf-preview-overlay { position:fixed; inset:0; z-index:9999; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.88); }
+.pdf-preview-overlay.open { display:flex; }
+.pdf-preview-dialog { width:min(1100px,96vw); height:min(92vh,900px); display:flex; flex-direction:column; gap:10px; }
+.pdf-preview-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; color:#fff; }
+.pdf-preview-toolbar .toolbar-actions { display:flex; gap:8px; }
+.pdf-preview-stage { flex:1; min-height:0; overflow:auto; display:flex; align-items:flex-start; justify-content:center; background:#252525; border-radius:9px; padding:12px; }
+.pdf-preview-stage img { display:block; width:auto; height:auto; max-width:100%; max-height:none; object-fit:contain; transform-origin:top center; }
+.pdf-drop { cursor:pointer; }
 footer {
   text-align:center;
   color:var(--muted);
@@ -286,32 +319,32 @@ footer {
 <body>
 
 <header>
-  <div class="logo">Free Image Tools</div>
-  <div class="header-note">Free Online Image Editor</div>
+  <div class="logo">Free File & Image Tools</div>
+  <div class="header-note">Free Online Image & PDF Tools</div>
 </header>
 
 <main>
 
 <section class="hero">
-  <h1>Free Image Converter & Editor</h1>
-  <p>Convert, crop, resize and compress your images online.</p>
+  <h1>Free Image Converter & PDF Tools</h1>
+  <p>Convert images, crop photos, and convert PDF files online, quickly and privately.</p>
   <div class="privacy">🔒 100% Free · No Sign Up · Private Processing</div>
 </section>
 
 <section class="panel">
-  <h2 class="section-title">1. Upload Your Images</h2>
+  <h2 class="section-title">1. Upload Your Files</h2>
   <div class="upload-area" id="dropArea">
     <div class="upload-icon">📁</div>
-    <strong>Drag & Drop Images Here</strong>
-    <p>Support JPG, PNG, WebP, AVIF and other browser-supported images.</p>
-    <button class="btn btn-primary" id="chooseBtn">Choose Images</button>
-    <input type="file" id="fileInput" accept="image/*,.avif,.heic,.heif" multiple hidden>
+    <strong>Drag & Drop Images or PDF Files Here</strong>
+    <p>Support JPG, JPEG, PNG, WebP, AVIF and PDF files. Choose a tool below to convert or edit your files.</p>
+    <button class="btn btn-primary" id="chooseBtn">Choose Files</button>
+    <input type="file" id="fileInput" accept="image/*,.avif,.heic,.heif,application/pdf,.pdf" multiple hidden>
   </div>
-  <div class="status" id="uploadStatus">No images selected.</div>
+  <div class="status" id="uploadStatus">No files selected.</div>
 </section>
 
 <section class="panel hidden" id="workspace">
-  <h2 class="section-title">2. Edit Your Images</h2>
+  <h2 class="section-title">Image Workspace</h2>
 
   <div class="file-layout">
     <div>
@@ -328,14 +361,23 @@ footer {
         <canvas id="previewCanvas" class="hidden"></canvas>
       </div>
       <div class="help" style="margin-top:8px">
-        Crop: Create a selection, move it, or drag its handles to resize.
+        Crop: Create a selection, move it, or drag its handles to resize. Use Zoom to work on details.
       </div>
+      <div class="zoom-toolbar hidden" id="zoomToolbar">
+        <button class="btn btn-secondary" id="zoomOutBtn" type="button" aria-label="Zoom out">−</button>
+        <input type="range" id="zoomSlider" min="50" max="300" step="10" value="100" aria-label="Zoom level">
+        <button class="btn btn-secondary" id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
+        <strong id="zoomValue">100%</strong>
+        <button class="btn btn-secondary" id="zoomResetBtn" type="button">Reset</button>
+        <button class="btn btn-secondary" id="panModeBtn" type="button" aria-pressed="false">Move View</button>
+      </div>
+      <p class="help zoom-help hidden">Zoom in for precision. Select “Move View” to drag the image, then turn it off to crop.</p>
     </div>
   </div>
 </section>
 
 <section class="panel hidden" id="toolsPanel">
-  <h2 class="section-title">3. Choose Your Tool</h2>
+  <h2 class="section-title">2. Choose Your Tool</h2>
 
   <div class="tool-tabs">
     <button class="tool-tab active" data-tab="convert">
@@ -344,11 +386,11 @@ footer {
     <button class="tool-tab" data-tab="crop">
       <span class="tab-icon">✂️</span>Crop
     </button>
-    <button class="tool-tab" data-tab="resize">
-      <span class="tab-icon">↗️</span>Resize
+    <button class="tool-tab" data-tab="pdfToImage">
+      <span class="tab-icon">📄</span>PDF to Image
     </button>
-    <button class="tool-tab" data-tab="compress">
-      <span class="tab-icon">📦</span>Compress
+    <button class="tool-tab" data-tab="imageToPdf">
+      <span class="tab-icon">🖼️</span>Image to PDF
     </button>
   </div>
 
@@ -358,10 +400,11 @@ footer {
       <div class="field">
         <label for="outputFormat">Output Format</label>
         <select id="outputFormat">
-          <option value="image/jpeg">JPG / JPEG</option>
-          <option value="image/png">PNG</option>
-          <option value="image/webp">WebP</option>
-          <option value="image/avif">AVIF (if supported)</option>
+          <option value="jpg">JPG</option>
+          <option value="jpeg">JPEG</option>
+          <option value="png">PNG</option>
+          <option value="webp">WebP</option>
+          <option value="avif">AVIF</option>
         </select>
       </div>
       <div class="field">
@@ -388,40 +431,7 @@ footer {
     <button class="btn btn-secondary" id="resetCropBtn" style="margin-top:10px">Reset Crop</button>
   </div>
 
-  <div id="resizePanel" class="hidden">
-    <h3 style="font-size:15px">Resize Image</h3>
-    <div class="settings-grid">
-      <div class="field">
-        <label for="resizeWidth">Width (px)</label>
-        <input type="number" id="resizeWidth" min="1" max="12000" placeholder="Width">
-      </div>
-      <div class="field">
-        <label for="resizeHeight">Height (px)</label>
-        <input type="number" id="resizeHeight" min="1" max="12000" placeholder="Height">
-      </div>
-    </div>
-    <label class="inline-row help" style="margin-top:12px">
-      <input type="checkbox" id="lockRatio" checked>
-      Keep aspect ratio
-    </label>
-    <div class="crop-ratios" style="margin-top:13px">
-      <button class="ratio-btn resize-preset" data-width="800" data-height="800">800 × 800</button>
-      <button class="ratio-btn resize-preset" data-width="1000" data-height="1000">1000 × 1000</button>
-      <button class="ratio-btn resize-preset" data-width="1080" data-height="1080">1080 × 1080</button>
-      <button class="ratio-btn resize-preset" data-width="1920" data-height="1080">1920 × 1080</button>
-    </div>
-  </div>
-
-  <div id="compressPanel" class="hidden">
-    <h3 style="font-size:15px">Compress Image</h3>
-    <div class="field">
-      <label for="compressQuality">Compression Quality</label>
-      <input type="range" id="compressQuality" min="10" max="100" value="75">
-      <span class="help" id="compressQualityLabel">75%</span>
-    </div>
-    <p class="help">Lower quality usually creates smaller files. PNG is lossless in this version, so its quality slider may not reduce file size.</p>
-  </div>
-
+  <div id="imageToolActions">
   <div class="action-row">
     <button class="btn btn-primary" id="processBtn">Process Selected Image</button>
     <button class="btn btn-secondary" id="processAllBtn">Process All Images</button>
@@ -444,10 +454,81 @@ footer {
       <button class="btn btn-primary" id="downloadBtn">Download Image</button>
     </div>
   </div>
+  </div>
+
+  <div id="pdfToImagePanel" class="hidden">
+    <h3 style="font-size:15px">PDF to Image</h3>
+    <p class="help">Convert each PDF page into a separate image. Click any preview to zoom in, select the pages you need, then download them together.</p>
+    <div class="pdf-file-list" id="pdfFileInfo"></div>
+    <div class="settings-grid" style="margin-top:15px">
+      <div class="field">
+        <label for="pdfImageFormat">Image Format</label>
+        <select id="pdfImageFormat">
+          <option value="image/png">PNG</option>
+          <option value="image/jpeg">JPG</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pdfRenderScale">Image Quality / Resolution</label>
+        <select id="pdfRenderScale">
+          <option value="1.5">Standard</option>
+          <option value="2" selected>High</option>
+          <option value="3">Very High</option>
+        </select>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" id="convertPdfBtn" type="button" disabled>Convert PDF to Images</button>
+    </div>
+    <div class="status" id="pdfToImageStatus">Upload a PDF file to get started.</div>
+    <div class="pdf-selection-toolbar hidden" id="pdfSelectionToolbar">
+      <label class="pdf-select-all"><input type="checkbox" id="pdfSelectAll"> <span>Select All</span></label>
+      <button class="btn btn-secondary" id="pdfDeselectAll" type="button">Deselect All</button>
+      <span class="pdf-selected-count" id="pdfSelectedCount">0 selected</span>
+      <button class="btn btn-primary" id="downloadSelectedPdfImages" type="button" disabled>Download Selected as ZIP (0)</button>
+    </div>
+    <div class="pdf-page-grid" id="pdfPageResults"></div>
+  </div>
+
+  <div id="imageToPdfPanel" class="hidden">
+    <h3 style="font-size:15px">Image to PDF</h3>
+    <p class="help">Combine your uploaded JPG or PNG images into one PDF. Each image will be placed on its own page.</p>
+    <div class="pdf-file-list" id="imagesPdfFileList"></div>
+    <div class="settings-grid" style="margin-top:15px">
+      <div class="field">
+        <label for="imagePdfPageSize">PDF Page Size</label>
+        <select id="imagePdfPageSize">
+          <option value="a4">A4</option>
+          <option value="letter">Letter</option>
+          <option value="image" selected>Fit to Image</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="imagePdfOrientation">Page Orientation</label>
+        <select id="imagePdfOrientation">
+          <option value="auto" selected>Auto (match image)</option>
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" id="createImagePdfBtn" type="button" disabled>Create PDF</button>
+      <button class="btn btn-secondary" id="clearImagePdfBtn" type="button" disabled>Clear Images</button>
+    </div>
+    <div class="status" id="imageToPdfStatus">Upload JPG or PNG images to get started.</div>
+    <div class="result-box" id="imagePdfResult">
+      <div class="result-row"><span>PDF File</span><strong id="imagePdfResultName">-</strong></div>
+      <div class="result-row"><span>File Size</span><strong id="imagePdfResultSize">-</strong></div>
+      <div class="action-row">
+        <button class="btn btn-primary" id="downloadImagePdfBtn" type="button">Download PDF</button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section class="panel hidden" id="downloadsPanel">
-  <h2 class="section-title">4. Your Processed Images</h2>
+  <h2 class="section-title">3. Your Processed Images</h2>
   <div id="downloadList"></div>
   <p class="help">Each image can be downloaded individually. Your files remain on your device.</p>
 </section>
@@ -460,11 +541,29 @@ footer {
 
 </main>
 
+<div class="pdf-preview-overlay" id="pdfPreviewOverlay" role="dialog" aria-modal="true" aria-label="Image preview">
+  <div class="pdf-preview-dialog">
+    <div class="pdf-preview-toolbar">
+      <strong id="pdfPreviewTitle">Page Preview</strong>
+      <div class="toolbar-actions">
+        <button class="btn btn-secondary" type="button" id="pdfPreviewZoomOut">−</button>
+        <button class="btn btn-secondary" type="button" id="pdfPreviewZoomIn">+</button>
+        <button class="btn btn-secondary" type="button" id="pdfPreviewReset">Fit</button>
+        <button class="btn btn-danger" type="button" id="pdfPreviewClose">Close</button>
+      </div>
+    </div>
+    <div class="pdf-preview-stage" id="pdfPreviewStage"><img id="pdfPreviewImage" alt="Converted PDF page preview"></div>
+  </div>
+</div>
+
 <footer>
-  Free Image Tools · Convert · Crop · Resize · Compress<br>
-  Your images are processed locally in your browser. No image upload to our server.
+  Free Image & PDF Tools · Convert · Crop · PDF to Image · Image to PDF<br>
+  Your files are processed locally in your browser. No file upload to our server.
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const fileInput = document.getElementById("fileInput");
 const dropArea = document.getElementById("dropArea");
@@ -485,7 +584,9 @@ let cropInteraction = null;
 let displayScale = 1;
 let previewOffsetX = 0;
 let previewOffsetY = 0;
-let resizeRatio = 1;
+let zoomLevel = 1;
+let panMode = false;
+let panStart = null;
 
 function formatBytes(bytes) {
   if (bytes < 1024) return bytes + " B";
@@ -499,10 +600,14 @@ function getSelected() {
 
 function showWorkspace() {
   const hasImages = images.length > 0;
+  const hasPdf = Boolean(selectedPdfFile);
   workspace.classList.toggle("hidden", !hasImages);
-  toolsPanel.classList.toggle("hidden", !hasImages);
+  toolsPanel.classList.toggle("hidden", !hasImages && !hasPdf);
+  const parts = [];
+  if (hasImages) parts.push(images.length + " image(s)");
+  if (hasPdf) parts.push("1 PDF");
   document.getElementById("uploadStatus").textContent =
-    hasImages ? images.length + " image(s) loaded." : "No images selected.";
+    parts.length ? parts.join(" and ") + " loaded." : "No files selected.";
 }
 
 document.getElementById("chooseBtn").addEventListener("click", () => fileInput.click());
@@ -526,8 +631,13 @@ dropArea.addEventListener("drop", event => {
 async function addFiles(fileCollection) {
   const files = Array.from(fileCollection);
   let added = 0;
+  const imageFilesForPdf = [];
+  const pdfFile = files.find(file => file.type === "application/pdf" || /\.pdf$/i.test(file.name));
+
+  if (pdfFile) selectPdfFile(pdfFile);
 
   for (const file of files) {
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) continue;
     if (!file.type.startsWith("image/") &&
         !/\.(avif|heic|heif)$/i.test(file.name)) continue;
 
@@ -553,6 +663,9 @@ async function addFiles(fileCollection) {
       };
 
       images.push(item);
+      if (file.type === "image/jpeg" || file.type === "image/png" || /\.(jpe?g|png)$/i.test(file.name)) {
+        imageFilesForPdf.push(file);
+      }
       added++;
     } catch (error) {
       console.warn("Could not decode:", file.name, error);
@@ -564,17 +677,22 @@ async function addFiles(fileCollection) {
     cropRect = null;
   }
 
+  if (imageFilesForPdf.length) addImagesForPdf(imageFilesForPdf);
   renderFileList();
   showWorkspace();
 
   if (selectedId) {
     renderPreview();
-    updateResizeFields();
   }
 
-  if (added < files.length) {
-    document.getElementById("uploadStatus").textContent =
-      added + " image(s) loaded. Some files could not be opened by this browser.";
+  const unsupportedCount = files.filter(file =>
+    file.type !== "application/pdf" && !/\.pdf$/i.test(file.name) &&
+    !file.type.startsWith("image/") && !/\.(avif|heic|heif)$/i.test(file.name)
+  ).length;
+  if (unsupportedCount) {
+    document.getElementById("uploadStatus").textContent += " " + unsupportedCount + " unsupported file(s) skipped.";
+  } else if (added < files.filter(file => file.type.startsWith("image/") || /\.(avif|heic|heif)$/i.test(file.name)).length) {
+    document.getElementById("uploadStatus").textContent += " Some images could not be opened by this browser.";
   }
 }
 
@@ -611,8 +729,7 @@ function renderFileList() {
       cropInteraction = null;
       renderFileList();
       renderPreview();
-      updateResizeFields();
-      document.getElementById("resultBox").style.display = "none";
+        document.getElementById("resultBox").style.display = "none";
     });
 
     fileList.appendChild(row);
@@ -635,6 +752,8 @@ function renderPreview() {
   displayScale = scale;
   previewOffsetX = 0;
   previewOffsetY = 0;
+  zoomLevel = 1;
+  updateZoomUI();
 
   canvas.classList.remove("hidden");
   document.querySelector(".empty-preview")?.classList.add("hidden");
@@ -684,6 +803,56 @@ function drawPreview() {
 
   ctx.restore();
 }
+
+function updateZoomUI() {
+  const slider = document.getElementById("zoomSlider");
+  const value = document.getElementById("zoomValue");
+  const panButton = document.getElementById("panModeBtn");
+  if (!slider || !value || !panButton) return;
+
+  slider.value = Math.round(zoomLevel * 100);
+  value.textContent = Math.round(zoomLevel * 100) + "%";
+  panButton.classList.toggle("active", panMode);
+  panButton.setAttribute("aria-pressed", String(panMode));
+  canvas.style.transform = `translate(${previewOffsetX}px, ${previewOffsetY}px) scale(${zoomLevel})`;
+  canvas.style.transformOrigin = "center center";
+  canvas.style.cursor = panMode && zoomLevel > 1 ? "grab" : "crosshair";
+}
+
+function setZoom(value) {
+  zoomLevel = Math.max(0.5, Math.min(3, value));
+  if (zoomLevel <= 1) {
+    previewOffsetX = 0;
+    previewOffsetY = 0;
+    panMode = false;
+  }
+  updateZoomUI();
+}
+
+document.getElementById("zoomSlider").addEventListener("input", event => setZoom(Number(event.target.value) / 100));
+document.getElementById("zoomInBtn").addEventListener("click", () => setZoom(zoomLevel + 0.1));
+document.getElementById("zoomOutBtn").addEventListener("click", () => setZoom(zoomLevel - 0.1));
+document.getElementById("zoomResetBtn").addEventListener("click", () => {
+  zoomLevel = 1;
+  previewOffsetX = 0;
+  previewOffsetY = 0;
+  panMode = false;
+  panStart = null;
+  updateZoomUI();
+});
+document.getElementById("panModeBtn").addEventListener("click", () => {
+  if (zoomLevel <= 1) {
+    document.getElementById("processStatus").textContent = "Zoom in above 100% before moving the image.";
+    return;
+  }
+  panMode = !panMode;
+  updateZoomUI();
+});
+canvas.addEventListener("wheel", event => {
+  if (activeTab !== "crop" || !getSelected()) return;
+  event.preventDefault();
+  setZoom(zoomLevel + (event.deltaY < 0 ? 0.1 : -0.1));
+}, { passive:false });
 
 function canvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
@@ -813,6 +982,21 @@ canvas.addEventListener("pointerdown", event => {
   if (activeTab !== "crop" || !getSelected()) return;
   event.preventDefault();
 
+  // Move View mode: left mouse drag pans the zoomed image.
+  if (event.button !== 0) return;
+  if (panMode && zoomLevel > 1) {
+    panStart = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      offsetX: previewOffsetX,
+      offsetY: previewOffsetY
+    };
+    isDragging = true;
+    canvas.style.cursor = "grabbing";
+    canvas.setPointerCapture(event.pointerId);
+    return;
+  }
+
   const point = canvasPoint(event);
   const handle = getCropHandle(point);
 
@@ -844,9 +1028,17 @@ canvas.addEventListener("pointerdown", event => {
 });
 
 canvas.addEventListener("pointermove", event => {
-  if (!isDragging || !cropInteraction) return;
+  if (!isDragging) return;
   event.preventDefault();
 
+  if (panStart) {
+    previewOffsetX = panStart.offsetX + (event.clientX - panStart.pointerX);
+    previewOffsetY = panStart.offsetY + (event.clientY - panStart.pointerY);
+    updateZoomUI();
+    canvas.style.cursor = "grabbing";
+    return;
+  }
+  if (!cropInteraction) return;
   const point = canvasPoint(event);
   const interaction = cropInteraction;
   const dx = point.x - interaction.start.x;
@@ -913,6 +1105,11 @@ canvas.addEventListener("pointermove", event => {
 function finishCropInteraction() {
   if (!isDragging) return;
   isDragging = false;
+  if (panStart) {
+    panStart = null;
+    updateZoomUI();
+    return;
+  }
   cropInteraction = null;
 
   if (!cropRect || cropRect.w < 5 || cropRect.h < 5) {
@@ -929,59 +1126,79 @@ function finishCropInteraction() {
 canvas.addEventListener("pointerup", finishCropInteraction);
 canvas.addEventListener("pointercancel", finishCropInteraction);
 
-function updateResizeFields() {
-  const item = getSelected();
-  if (!item) return;
-  resizeRatio = item.img.naturalWidth / item.img.naturalHeight;
-  document.getElementById("resizeWidth").value = item.img.naturalWidth;
-  document.getElementById("resizeHeight").value = item.img.naturalHeight;
-}
-
-document.getElementById("resizeWidth").addEventListener("input", event => {
-  if (!document.getElementById("lockRatio").checked) return;
-  const width = Number(event.target.value);
-  if (width > 0) {
-    document.getElementById("resizeHeight").value =
-      Math.round(width / resizeRatio);
-  }
-});
-
-document.getElementById("resizeHeight").addEventListener("input", event => {
-  if (!document.getElementById("lockRatio").checked) return;
-  const height = Number(event.target.value);
-  if (height > 0) {
-    document.getElementById("resizeWidth").value =
-      Math.round(height * resizeRatio);
-  }
-});
-
-document.querySelectorAll(".resize-preset").forEach(button => {
+// Tool tabs: switch between Convert and Crop.
+document.querySelectorAll(".tool-tab").forEach(button => {
   button.addEventListener("click", () => {
-    document.getElementById("resizeWidth").value = button.dataset.width;
-    document.getElementById("resizeHeight").value = button.dataset.height;
+    activeTab = button.dataset.tab;
+
+    document.querySelectorAll(".tool-tab").forEach(tab => {
+      tab.classList.toggle("active", tab === button);
+    });
+
+    ["convert", "crop", "pdfToImage", "imageToPdf"].forEach(tab => {
+      const panel = document.getElementById(tab + "Panel");
+      if (panel) panel.classList.toggle("hidden", tab !== activeTab);
+    });
+    document.getElementById("imageToolActions").classList.toggle("hidden", activeTab === "pdfToImage" || activeTab === "imageToPdf");
+
+    isDragging = false;
+    cropInteraction = null;
+    panStart = null;
+    document.getElementById("zoomToolbar").classList.toggle("hidden", activeTab !== "crop");
+    document.querySelector(".zoom-help").classList.toggle("hidden", activeTab !== "crop");
+    if (activeTab === "crop") updateCropStatus();
+    drawPreview();
   });
+});
+
+// Crop aspect-ratio buttons.
+document.querySelectorAll(".ratio-btn[data-ratio]").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".ratio-btn[data-ratio]").forEach(item => {
+      item.classList.toggle("active", item === button);
+    });
+
+    const ratio = button.dataset.ratio;
+    const ratioMap = {
+      "free": null,
+      "1": 1,
+      "4/3": 4 / 3,
+      "16/9": 16 / 9,
+      "9/16": 9 / 16,
+      "3/2": 3 / 2
+    };
+    cropRatio = ratioMap[ratio];
+    cropRect = null;
+    updateCropStatus();
+    drawPreview();
+  });
+});
+
+// Reset the current crop selection.
+document.getElementById("resetCropBtn").addEventListener("click", () => {
+  cropRect = null;
+  isDragging = false;
+  cropInteraction = null;
+  updateCropStatus();
+  drawPreview();
 });
 
 document.getElementById("convertQuality").addEventListener("input", event => {
   document.getElementById("convertQualityLabel").textContent =
     event.target.value + "%";
 });
-document.getElementById("compressQuality").addEventListener("input", event => {
-  document.getElementById("compressQualityLabel").textContent =
-    event.target.value + "%";
-});
 
 function getOutputSettings() {
   const format = document.getElementById("outputFormat").value;
-  let quality = 0.9;
-
-  if (activeTab === "compress") {
-    quality = Number(document.getElementById("compressQuality").value) / 100;
-  } else {
-    quality = Number(document.getElementById("convertQuality").value) / 100;
-  }
-
-  return { format, quality };
+  const mimeType = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    avif: "image/avif"
+  }[format];
+  const quality = Number(document.getElementById("convertQuality").value) / 100;
+  return { format, mimeType, quality };
 }
 
 function cropToSource(item) {
@@ -998,11 +1215,6 @@ function cropToSource(item) {
 function getOutputDimensions(item, crop) {
   let width = crop ? crop.w : item.img.naturalWidth;
   let height = crop ? crop.h : item.img.naturalHeight;
-
-  if (activeTab === "resize") {
-    width = Number(document.getElementById("resizeWidth").value);
-    height = Number(document.getElementById("resizeHeight").value);
-  }
 
   if (!Number.isFinite(width) || !Number.isFinite(height) ||
       width < 1 || height < 1 || width > 12000 || height > 12000) {
@@ -1046,7 +1258,7 @@ async function processImage(item, applyCrop) {
 
   const outputCtx = outputCanvas.getContext("2d");
 
-  if (settings.format === "image/jpeg") {
+  if (settings.mimeType === "image/jpeg") {
     outputCtx.fillStyle = "#ffffff";
     outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
   }
@@ -1064,7 +1276,7 @@ async function processImage(item, applyCrop) {
 
   const blob = await canvasToBlob(
     outputCanvas,
-    settings.format,
+    settings.mimeType,
     settings.quality
   );
 
@@ -1074,15 +1286,10 @@ async function processImage(item, applyCrop) {
   item.resultUrl = URL.createObjectURL(blob);
   item.resultType = blob.type;
 
-  const extension = {
-    "image/jpeg":"jpg",
-    "image/png":"png",
-    "image/webp":"webp",
-    "image/avif":"avif"
-  }[blob.type];
+  const extension = settings.format;
 
   const baseName = item.file.name.replace(/\.[^/.]+$/, "");
-  item.resultName = baseName + "-converted." + extension;
+  item.resultName = baseName + (crop ? "-cropped." : "-converted.") + extension;
 
   return item;
 }
@@ -1206,17 +1413,33 @@ function renderDownloads() {
   });
 }
 
+function clearSelectedPdf() {
+  selectedPdfFile = null;
+  clearPdfImageResults();
+  document.getElementById("pdfFileInfo").innerHTML = "";
+  convertPdfBtn.disabled = true;
+  pdfToImageStatus.textContent = "No PDF selected. Upload a PDF file to get started.";
+  showWorkspace();
+}
+
 document.getElementById("clearBtn").addEventListener("click", () => {
   images.forEach(item => {
     URL.revokeObjectURL(item.url);
     if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
   });
 
+  clearSelectedPdf();
   images = [];
   selectedId = null;
   cropRect = null;
   cropInteraction = null;
   isDragging = false;
+  panStart = null;
+  zoomLevel = 1;
+  panMode = false;
+  previewOffsetX = 0;
+  previewOffsetY = 0;
+  updateZoomUI();
 
   canvas.classList.add("hidden");
   document.querySelector(".empty-preview")?.classList.remove("hidden");
@@ -1226,6 +1449,424 @@ document.getElementById("clearBtn").addEventListener("click", () => {
 
   renderFileList();
   showWorkspace();
+});
+
+// PDF to Image: convert pages separately, preview with zoom, select pages, and download selected images.
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+let selectedPdfFile = null;
+let pdfImageDownloads = [];
+let imagePdfFiles = [];
+let generatedImagePdfUrl = null;
+let generatedImagePdfName = "converted-images.pdf";
+let pdfPreviewZoom = 1;
+
+function safeBaseName(name) {
+  return name.replace(/\.[^/.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_") || "converted";
+}
+
+function triggerDownload(url, filename) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+const convertPdfBtn = document.getElementById("convertPdfBtn");
+const pdfSelectionToolbar = document.getElementById("pdfSelectionToolbar");
+const pdfSelectAll = document.getElementById("pdfSelectAll");
+const pdfDeselectAll = document.getElementById("pdfDeselectAll");
+const pdfSelectedCount = document.getElementById("pdfSelectedCount");
+const downloadSelectedPdfImages = document.getElementById("downloadSelectedPdfImages");
+const pdfToImageStatus = document.getElementById("pdfToImageStatus");
+const pdfPageResults = document.getElementById("pdfPageResults");
+const pdfPreviewOverlay = document.getElementById("pdfPreviewOverlay");
+const pdfPreviewImage = document.getElementById("pdfPreviewImage");
+const pdfPreviewStage = document.getElementById("pdfPreviewStage");
+
+function clearPdfImageResults() {
+  pdfPageResults.innerHTML = "";
+  pdfImageDownloads.forEach(item => {
+    if (item.url) URL.revokeObjectURL(item.url);
+  });
+  pdfImageDownloads = [];
+  pdfSelectionToolbar.classList.add("hidden");
+  pdfSelectAll.checked = false;
+  updatePdfSelectionUI();
+}
+
+function updatePdfSelectionUI() {
+  const selectedCount = pdfImageDownloads.filter(item => item.selected).length;
+  const totalCount = pdfImageDownloads.length;
+  pdfSelectedCount.textContent = selectedCount + " of " + totalCount + " selected";
+  downloadSelectedPdfImages.textContent = "Download Selected as ZIP (" + selectedCount + ")";
+  downloadSelectedPdfImages.disabled = selectedCount === 0;
+  pdfSelectAll.checked = totalCount > 0 && selectedCount === totalCount;
+  pdfSelectAll.indeterminate = selectedCount > 0 && selectedCount < totalCount;
+  pdfSelectionToolbar.classList.toggle("hidden", totalCount === 0);
+}
+
+function setAllPdfPagesSelected(selected) {
+  pdfImageDownloads.forEach(item => {
+    item.selected = selected;
+    const checkbox = document.querySelector('[data-pdf-page-select="' + item.pageNumber + '"]');
+    if (checkbox) checkbox.checked = selected;
+  });
+  updatePdfSelectionUI();
+}
+
+pdfSelectAll.addEventListener("change", () => setAllPdfPagesSelected(pdfSelectAll.checked));
+pdfDeselectAll.addEventListener("click", () => setAllPdfPagesSelected(false));
+
+downloadSelectedPdfImages.addEventListener("click", async () => {
+  const selected = pdfImageDownloads.filter(item => item.selected);
+  if (!selected.length) return;
+
+  if (!window.JSZip) {
+    pdfToImageStatus.textContent = "ZIP library could not load. Check your internet connection and refresh the page.";
+    return;
+  }
+
+  downloadSelectedPdfImages.disabled = true;
+  pdfToImageStatus.textContent = "Preparing ZIP file with " + selected.length + " image(s)...";
+
+  try {
+    const zip = new JSZip();
+    selected.forEach(item => zip.file(item.filename, item.blob));
+
+    const zipBlob = await zip.generateAsync(
+      { type: "blob", compression: "DEFLATE", compressionOptions: { level: 4 } },
+      metadata => {
+        pdfToImageStatus.textContent = "Creating ZIP... " + Math.round(metadata.percent) + "%";
+      }
+    );
+
+    const zipUrl = URL.createObjectURL(zipBlob);
+    const zipName = safeBaseName(selectedPdfFile ? selectedPdfFile.name : "converted") + "-images.zip";
+    triggerDownload(zipUrl, zipName);
+    window.setTimeout(() => URL.revokeObjectURL(zipUrl), 60000);
+    pdfToImageStatus.textContent = "Done! " + selected.length + " image(s) were packed into " + zipName + ".";
+  } catch (error) {
+    console.error(error);
+    pdfToImageStatus.textContent = "Could not create the ZIP file. " + (error.message || "Please try again.");
+  } finally {
+    updatePdfSelectionUI();
+  }
+});
+
+function closePdfPreview() {
+  pdfPreviewOverlay.classList.remove("open");
+  pdfPreviewImage.removeAttribute("src");
+}
+
+document.getElementById("pdfPreviewClose").addEventListener("click", closePdfPreview);
+pdfPreviewOverlay.addEventListener("click", event => {
+  if (event.target === pdfPreviewOverlay) closePdfPreview();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closePdfPreview();
+});
+
+function setPdfPreviewZoom(value) {
+  pdfPreviewZoom = Math.max(0.25, Math.min(4, value));
+  pdfPreviewImage.style.width = (pdfPreviewZoom * 100) + "%";
+  pdfPreviewImage.style.maxWidth = "none";
+}
+
+document.getElementById("pdfPreviewZoomIn").addEventListener("click", () => setPdfPreviewZoom(pdfPreviewZoom + 0.25));
+document.getElementById("pdfPreviewZoomOut").addEventListener("click", () => setPdfPreviewZoom(pdfPreviewZoom - 0.25));
+document.getElementById("pdfPreviewReset").addEventListener("click", () => {
+  pdfPreviewZoom = 1;
+  pdfPreviewImage.style.width = "auto";
+  pdfPreviewImage.style.maxWidth = "100%";
+  pdfPreviewImage.style.maxHeight = "none";
+  pdfPreviewStage.scrollTop = 0;
+  pdfPreviewStage.scrollLeft = 0;
+});
+
+function openPdfImagePreview(item) {
+  pdfPreviewImage.src = item.url;
+  pdfPreviewImage.alt = "Preview of " + item.filename;
+  document.getElementById("pdfPreviewTitle").textContent = "Page " + item.pageNumber + " · " + item.filename;
+  pdfPreviewZoom = 1;
+  pdfPreviewImage.style.width = "auto";
+  pdfPreviewImage.style.maxWidth = "100%";
+  pdfPreviewImage.style.maxHeight = "none";
+  pdfPreviewStage.scrollTop = 0;
+  pdfPreviewStage.scrollLeft = 0;
+  pdfPreviewOverlay.classList.add("open");
+}
+
+function selectPdfFile(file) {
+  if (!file) return;
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    pdfToImageStatus.textContent = "Please choose a PDF file.";
+    return;
+  }
+  selectedPdfFile = file;
+  clearPdfImageResults();
+  document.getElementById("pdfFileInfo").innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "pdf-file-row";
+  const name = document.createElement("span");
+  name.textContent = file.name;
+  const size = document.createElement("strong");
+  size.textContent = formatBytes(file.size);
+  const remove = document.createElement("button");
+  remove.className = "btn btn-danger";
+  remove.type = "button";
+  remove.textContent = "Remove";
+  remove.style.padding = "6px 10px";
+  remove.addEventListener("click", clearSelectedPdf);
+  row.append(name, size, remove);
+  document.getElementById("pdfFileInfo").appendChild(row);
+  convertPdfBtn.disabled = false;
+  pdfToImageStatus.textContent = "PDF ready. Choose an image format and quality, then convert.";
+  showWorkspace();
+  document.querySelector('[data-tab="pdfToImage"]').click();
+}
+
+convertPdfBtn.addEventListener("click", async () => {
+  if (!selectedPdfFile) return;
+  if (!window.pdfjsLib) {
+    pdfToImageStatus.textContent = "PDF conversion library could not load. Check your internet connection and refresh the page.";
+    return;
+  }
+  convertPdfBtn.disabled = true;
+  clearPdfImageResults();
+  convertPdfBtn.disabled = true;
+  try {
+    pdfToImageStatus.textContent = "Opening PDF...";
+    const bytes = await selectedPdfFile.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    const format = document.getElementById("pdfImageFormat").value;
+    const scale = Number(document.getElementById("pdfRenderScale").value);
+    const extension = format === "image/png" ? "png" : "jpg";
+    const base = safeBaseName(selectedPdfFile.name);
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      pdfToImageStatus.textContent = "Converting page " + pageNumber + " of " + pdf.numPages + "...";
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale });
+      const pageCanvas = document.createElement("canvas");
+      pageCanvas.width = Math.ceil(viewport.width);
+      pageCanvas.height = Math.ceil(viewport.height);
+      const pageContext = pageCanvas.getContext("2d", { alpha: format === "image/png" });
+      if (!pageContext) throw new Error("Your browser could not create an image canvas for page " + pageNumber + ".");
+      if (format === "image/jpeg") {
+        pageContext.fillStyle = "#ffffff";
+        pageContext.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      }
+      await page.render({ canvasContext: pageContext, viewport }).promise;
+      const blob = await new Promise((resolve, reject) => {
+        pageCanvas.toBlob(result => result ? resolve(result) : reject(new Error("Could not create image for page " + pageNumber)), format, 0.92);
+      });
+      const filename = base + "-page-" + String(pageNumber).padStart(3, "0") + "." + extension;
+      const url = URL.createObjectURL(blob);
+      const item = { url, filename, pageNumber, blob, selected: false };
+      pdfImageDownloads.push(item);
+
+      const card = document.createElement("div");
+      card.className = "pdf-page-card";
+      const thumb = document.createElement("img");
+      thumb.src = url;
+      thumb.alt = "Preview of page " + pageNumber;
+      thumb.style.cssText = "display:block;width:100%;height:150px;object-fit:contain;background:#f3f5f3;border-radius:5px;cursor:zoom-in";
+      thumb.addEventListener("click", () => openPdfImagePreview(item));
+      const selectLabel = document.createElement("label");
+      selectLabel.className = "pdf-page-select";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = false;
+      checkbox.setAttribute("data-pdf-page-select", String(pageNumber));
+      checkbox.addEventListener("change", () => {
+        item.selected = checkbox.checked;
+        updatePdfSelectionUI();
+      });
+      const pageText = document.createElement("span");
+      pageText.textContent = "Select page " + pageNumber;
+      selectLabel.append(checkbox, pageText);
+      const label = document.createElement("p");
+      label.className = "help";
+      label.textContent = "Page " + pageNumber + " · " + formatBytes(blob.size);
+      const download = document.createElement("button");
+      download.className = "btn btn-primary";
+      download.type = "button";
+      download.textContent = "Download " + extension.toUpperCase();
+      download.style.width = "100%";
+      download.addEventListener("click", () => triggerDownload(url, filename));
+      card.append(thumb, selectLabel, label, download);
+      pdfPageResults.appendChild(card);
+      updatePdfSelectionUI();
+      pageCanvas.width = 1;
+      pageCanvas.height = 1;
+    }
+
+    updatePdfSelectionUI();
+    pdfToImageStatus.textContent = "Done! " + pdf.numPages + " page(s) converted. Select the pages you want to download, or use Select All.";
+  } catch (error) {
+    console.error(error);
+    pdfToImageStatus.textContent = "Could not convert this PDF. It may be damaged, password-protected, or too large. " + (error.message || "");
+  } finally {
+    convertPdfBtn.disabled = false;
+  }
+});
+
+// Image to PDF: pdf-lib combines the selected JPG/PNG files into one PDF.
+const createImagePdfBtn = document.getElementById("createImagePdfBtn");
+const clearImagePdfBtn = document.getElementById("clearImagePdfBtn");
+const imageToPdfStatus = document.getElementById("imageToPdfStatus");
+const imagesPdfFileList = document.getElementById("imagesPdfFileList");
+
+function renderImagesPdfList() {
+  imagesPdfFileList.innerHTML = "";
+  imagePdfFiles.forEach((file, index) => {
+    const row = document.createElement("div");
+    row.className = "pdf-file-row";
+    const name = document.createElement("span");
+    name.style.flex = "1";
+    name.style.minWidth = "0";
+    name.textContent = (index + 1) + ". " + file.name;
+    const size = document.createElement("strong");
+    size.textContent = formatBytes(file.size);
+    const remove = document.createElement("button");
+    remove.className = "btn btn-danger";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.style.padding = "6px 10px";
+    remove.addEventListener("click", () => {
+      imagePdfFiles.splice(index, 1);
+      if (generatedImagePdfUrl) {
+        URL.revokeObjectURL(generatedImagePdfUrl);
+        generatedImagePdfUrl = null;
+      }
+      document.getElementById("imagePdfResult").style.display = "none";
+      renderImagesPdfList();
+    });
+    row.append(name, size, remove);
+    imagesPdfFileList.appendChild(row);
+  });
+  createImagePdfBtn.disabled = imagePdfFiles.length === 0;
+  clearImagePdfBtn.disabled = imagePdfFiles.length === 0;
+  imageToPdfStatus.textContent = imagePdfFiles.length
+    ? imagePdfFiles.length + " image(s) selected. They will be placed in the PDF in this order."
+    : "No images selected.";
+}
+
+function addImagesForPdf(fileList) {
+  const incoming = Array.from(fileList || []);
+  let rejected = 0;
+  incoming.forEach(file => {
+    const isJpg = file.type === "image/jpeg" || /\.(jpe?g)$/i.test(file.name);
+    const isPng = file.type === "image/png" || /\.png$/i.test(file.name);
+    if (!isJpg && !isPng) {
+      rejected++;
+      return;
+    }
+    imagePdfFiles.push(file);
+  });
+  renderImagesPdfList();
+  if (rejected) imageToPdfStatus.textContent += " " + rejected + " unsupported file(s) skipped. Only JPG and PNG are accepted.";
+  document.getElementById("imagePdfResult").style.display = "none";
+}
+
+clearImagePdfBtn.addEventListener("click", () => {
+  imagePdfFiles = [];
+  renderImagesPdfList();
+  document.getElementById("imagePdfResult").style.display = "none";
+  if (generatedImagePdfUrl) {
+    URL.revokeObjectURL(generatedImagePdfUrl);
+    generatedImagePdfUrl = null;
+  }
+});
+
+createImagePdfBtn.addEventListener("click", async () => {
+  if (!imagePdfFiles.length) return;
+  if (!window.PDFLib) {
+    imageToPdfStatus.textContent = "PDF creation library could not load. Check your internet connection and refresh the page.";
+    return;
+  }
+  createImagePdfBtn.disabled = true;
+  try {
+    const { PDFDocument } = PDFLib;
+    const pdfDoc = await PDFDocument.create();
+    const pageChoice = document.getElementById("imagePdfPageSize").value;
+    const orientation = document.getElementById("imagePdfOrientation").value;
+    const margin = 24;
+    const pageSizes = {
+      a4: [595.28, 841.89],
+      letter: [612, 792]
+    };
+
+    for (let i = 0; i < imagePdfFiles.length; i++) {
+      const file = imagePdfFiles[i];
+      imageToPdfStatus.textContent = "Adding image " + (i + 1) + " of " + imagePdfFiles.length + "...";
+      const bytes = await file.arrayBuffer();
+      const isPngFile = file.type === "image/png" || /\.png$/i.test(file.name);
+      const embedded = isPngFile
+        ? await pdfDoc.embedPng(bytes)
+        : await pdfDoc.embedJpg(bytes);
+      const imageWidth = embedded.width;
+      const imageHeight = embedded.height;
+      let pageWidth, pageHeight;
+
+      if (pageChoice === "image") {
+        pageWidth = imageWidth * 72 / 96;
+        pageHeight = imageHeight * 72 / 96;
+      } else {
+        [pageWidth, pageHeight] = pageSizes[pageChoice];
+        const wantsLandscape = orientation === "landscape" ||
+          (orientation === "auto" && imageWidth > imageHeight);
+        if (orientation !== "auto" && orientation === "portrait") {
+          pageWidth = Math.min(...pageSizes[pageChoice]);
+          pageHeight = Math.max(...pageSizes[pageChoice]);
+        } else if (wantsLandscape) {
+          [pageWidth, pageHeight] = [Math.max(...pageSizes[pageChoice]), Math.min(...pageSizes[pageChoice])];
+        } else {
+          [pageWidth, pageHeight] = [Math.min(...pageSizes[pageChoice]), Math.max(...pageSizes[pageChoice])];
+        }
+      }
+
+      const page = pdfDoc.addPage([pageWidth, pageHeight]);
+      const availableWidth = Math.max(1, pageWidth - margin * 2);
+      const availableHeight = Math.max(1, pageHeight - margin * 2);
+      const fitScale = Math.min(availableWidth / imageWidth, availableHeight / imageHeight);
+      const drawWidth = imageWidth * fitScale;
+      const drawHeight = imageHeight * fitScale;
+      page.drawImage(embedded, {
+        x: (pageWidth - drawWidth) / 2,
+        y: (pageHeight - drawHeight) / 2,
+        width: drawWidth,
+        height: drawHeight
+      });
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    const pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
+    if (generatedImagePdfUrl) URL.revokeObjectURL(generatedImagePdfUrl);
+    generatedImagePdfUrl = URL.createObjectURL(pdfBlob);
+    generatedImagePdfName = imagePdfFiles.length === 1
+      ? safeBaseName(imagePdfFiles[0].name) + ".pdf"
+      : "images-to-pdf.pdf";
+    document.getElementById("imagePdfResultName").textContent = generatedImagePdfName;
+    document.getElementById("imagePdfResultSize").textContent = formatBytes(pdfBlob.size);
+    document.getElementById("imagePdfResult").style.display = "block";
+    imageToPdfStatus.textContent = "PDF created successfully with " + imagePdfFiles.length + " page(s).";
+  } catch (error) {
+    console.error(error);
+    imageToPdfStatus.textContent = "Could not create the PDF. Please check that the images are valid JPG or PNG files. " + (error.message || "");
+  } finally {
+    createImagePdfBtn.disabled = imagePdfFiles.length === 0;
+  }
+});
+
+document.getElementById("downloadImagePdfBtn").addEventListener("click", () => {
+  if (generatedImagePdfUrl) triggerDownload(generatedImagePdfUrl, generatedImagePdfName);
 });
 
 </script>
